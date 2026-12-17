@@ -168,7 +168,7 @@ export class NicheMap {
     const strong = document.createElement('strong');
     strong.textContent = n.name;
     const line = document.createElement('span');
-    line.textContent = `спрос ${num(n.demand.buyer)}/мес · конкуренция ${n.competition.index}`;
+    line.textContent = `спрос ${num(n.demand.buyer)}/мес · конкуренция ${Math.round(n.competition.index)}`;
     const line2 = document.createElement('span');
     line2.textContent = `чек ${rubRange(n.ticket?.min, n.ticket?.max)}`;
     this.tip.append(strong, line, line2);

@@ -314,7 +314,7 @@ function card(n) {
     h('h3', {}, n.name),
     h('div', { class: 'metrics' },
       metric('Спрос в месяц', num(n.demand.buyer), n.demand.trend != null ? trendTag(n.demand.trend) : null),
-      metric('Конкуренция', `${n.competition.index}`, h('span', { class: 'muted' }, competitionLevel(n.competition.index)), compBar(n.competition.index)),
+      metric('Конкуренция', `${Math.round(n.competition.index)}`, h('span', { class: 'muted' }, competitionLevel(n.competition.index)), compBar(n.competition.index)),
       metric('Средний чек', n.ticket?.typ ? `≈ ${rubShort(n.ticket.typ)}` : '—')),
     n.why ? h('p', { class: 'why' }, n.why) : null);
 }
@@ -366,7 +366,7 @@ function detail(n) {
     n.why ? h('p', { class: 'why big' }, n.why) : null));
   out.push(h('div', { class: 'd-kpis' },
     tile('Спрос заказчиков в месяц', num(d.buyer), `всего запросов ${num(d.total)}`),
-    tile('Конкуренция', `${c.index} из 100`, competitionLevel(c.index)),
+    tile('Конкуренция', `${Math.round(c.index)} из 100`, competitionLevel(c.index)),
     tile('Средний чек', n.ticket ? rub(n.ticket.typ) : '—', n.ticket ? rubRange(n.ticket.min, n.ticket.max) : 'нет цен в выдаче'),
     tile('Деньги в нише в месяц', n.money ? rubShort(n.money) : '—', state.report.meta.money_note ?? 'спрос × чек × конверсия')));
 

@@ -12,7 +12,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from niche.analysis import INFO_MARKERS, Competition, _has_marker, nested_sum
+from niche.analysis import INFO_MARKERS, Competition, _has_marker, competition_index, nested_sum
 from niche.parse import WordstatHistory, normalize_phrase, word_set
 
 # --- Пороги классификации (видны целиком, проверяются тестами) ---------------------------------
@@ -26,13 +26,6 @@ CHECK_MIN_TICKET = 15000       # «тихий чек»: спрос неболь�
 WATCH_MAX_COMPETITION = 55
 MIN_BUYER = 20                 # ниже — данных слишком мало для выводов
 CONVERSION = 0.1               # условная доля запросов, превращающихся в заказ (для «денег в нише»)
-
-SHOP_DOMAINS = {
-    "market.yandex.ru", "ozon.ru", "wildberries.ru", "megamarket.ru", "leroymerlin.ru", "vseinstrumenti.ru",
-    "dns-shop.ru", "mvideo.ru", "eldorado.ru", "citilink.ru", "petrovich.ru", "obi.ru", "lemanapro.ru",
-    "aliexpress.ru", "aliexpress.com", "kazanexpress.ru", "sbermegamarket.ru", "220-volt.ru", "castorama.ru",
-}
-
 
 # --- Хвосты запросов ----------------------------------------------------------------------------
 
@@ -143,49 +136,40 @@ class CompetitionSummary:
     shops: int
     supply: int | None
     samples: int
+    relevant: int = 0
+    main_pages: int = 0
     ad_domains: list[str] = field(default_factory=list)
     top_domains: list[str] = field(default_factory=list)
     prices: list[int] = field(default_factory=list)
 
 
-ADS_FULL = 4          # столько рекламных мест сверху — уже плотная конкуренция
-SUPPLY_FULL = 10_000  # исполнителей на агрегаторах, при котором компонента предложения = 1
-WEIGHTS = {"ads": 0.45, "supply": 0.30, "providers": 0.25}
+def summarize_competition(samples: list[tuple[Competition, list[str], list[str]]]) -> CompetitionSummary:
+    """samples: (Competition, домены рекламы, домены сайтов исполнителей в топе) по каждому замеру выдачи.
 
-
-def competition_index(ads: int, providers: int, supply: int | None) -> float:
-    """0 — пусто, 100 — перегрето. Реклама весит больше всего: за неё платят деньгами."""
-    parts = {"ads": min(ads, ADS_FULL) / ADS_FULL, "providers": min(providers, 10) / 10}
-    if supply is not None:
-        parts["supply"] = min(math.log10(1 + supply) / math.log10(1 + SUPPLY_FULL), 1.0)
-    weight = sum(WEIGHTS[k] for k in parts)
-    return round(100 * sum(WEIGHTS[k] * v for k, v in parts.items()) / weight, 1)
-
-
-def summarize_competition(samples: list[tuple[Competition, list[str], list[str], int]]) -> CompetitionSummary:
-    """samples: (Competition, домены рекламы, домены топа, число магазинов в топе) по каждому замеру.
-
-    Реклама показывается не при каждом запросе, поэтому берём максимум по замерам:
-    отсутствие рекламы в одном замере — слабое свидетельство, наличие — сильное.
+    Реклама показывается не при каждом запросе, поэтому по рекламе берём максимум по замерам:
+    её отсутствие в одном замере — слабое свидетельство, наличие — сильное. Остальное усредняем.
     """
     if not samples:
         raise ValueError("no SERP samples")
     comps = [s[0] for s in samples]
+
+    def avg(attr: str) -> int:
+        return round(statistics.mean(getattr(c, attr) for c in comps))
+
     ads = max(c.ads for c in comps)
-    providers = round(statistics.mean(c.providers for c in comps))
     supplies = [c.supply for c in comps if c.supply is not None]
     supply = max(supplies) if supplies else None
     ad_domains: list[str] = []
     top_domains: list[str] = []
-    for _, ad_d, top_d, _ in samples:
+    for _, ad_d, top_d in samples:
         ad_domains += [d for d in ad_d if d not in ad_domains]
         top_domains += [d for d in top_d if d not in top_domains]
-    prices = [p for c in comps for p in c.prices]
+    relevant, main_pages, providers = avg("relevant"), avg("main_pages"), avg("providers")
     return CompetitionSummary(
-        index=competition_index(ads, providers, supply), ads=ads, providers=providers,
-        aggregators=round(statistics.mean(c.aggregators for c in comps)),
-        info=round(statistics.mean(c.info for c in comps)), shops=max(s[3] for s in samples),
-        supply=supply, samples=len(samples), ad_domains=ad_domains[:6], top_domains=top_domains[:6], prices=prices)
+        index=competition_index(ads, relevant, main_pages, supply, providers), ads=ads, providers=providers,
+        aggregators=avg("aggregators"), info=avg("info"), shops=max(c.shops for c in comps), supply=supply,
+        samples=len(samples), relevant=relevant, main_pages=main_pages, ad_domains=ad_domains[:6],
+        top_domains=top_domains[:6], prices=[p for c in comps for p in c.prices])
 
 
 # --- Чек -----------------------------------------------------------------------------------------
@@ -226,7 +210,7 @@ def round_price(v: float) -> int:
 
 def is_service_serp(comp: CompetitionSummary) -> bool:
     """Выдача похожа на рынок услуг, а не на магазин или справочник."""
-    if comp.shops >= 3:
+    if comp.shops >= 4:  # магазины занимают почти половину топа — запрос товарный
         return False
     if comp.info >= 6:
         return False

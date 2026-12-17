@@ -46,7 +46,8 @@ def test_zero_total():
 
 @pytest.mark.parametrize("domain,kind", [
     ("avito.ru", "aggregator"), ("uslugi.yandex.ru", "aggregator"), ("spb.zoon.ru", "aggregator"),
-    ("dzen.ru", "info"), ("nalog.gov.ru", "info"), ("topcoff.ru", "provider"),
+    ("dzen.ru", "info"), ("nalog.gov.ru", "info"), ("topcoff.ru", "provider"), ("ozon.ru", "shop"),
+    ("msk.leroymerlin.ru", "shop"),
 ])
 def test_domain_kind(domain, kind):
     assert an.domain_kind(domain) == kind
@@ -57,9 +58,18 @@ def test_domain_kind(domain, kind):
     ("826 объявлений об услугах", [826]),
     ("1 204 специалиста с отзывами", [1204]),
     ("12 лет опыта", []),
+    ("9795 фрилансеров, 194 отзыва", [9795]),
 ])
 def test_supply_counts(text, expected):
     assert an.supply_counts(text) == expected
+
+
+def test_supply_counts_uses_query_stems():
+    title = "Сантехник в Москве: 138 сантехников со средним рейтингом"
+    assert an.supply_counts(title) == []
+    assert an.supply_counts(title, ("сантехник",)) == [138]
+    assert an.supply_counts("180 фотографов", ("фотограф",)) == [180]
+    assert an.supply_counts("12 отзывов", ("фотограф",)) == []
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -74,32 +84,61 @@ def test_prices(text, expected):
     assert an.prices(text) == expected
 
 
-def make_serp(ads, domains, texts=None):
+def make_serp(ads, domains, texts=None, titles=None, urls=None):
     texts = texts or [""] * len(domains)
+    titles = titles or [""] * len(domains)
+    urls = urls or [f"https://{d}/page" for d in domains]
     return Serp(found=1000, ads=[Ad("topads", f"ad{i}.ru", "", "") for i in range(ads)],
-                docs=[Doc(i + 1, d, "", "", t) for i, (d, t) in enumerate(zip(domains, texts))])
+                docs=[Doc(i + 1, d, u, ti, t) for i, (d, u, ti, t) in enumerate(zip(domains, urls, titles, texts))])
+
+
+HOT = ["a.ru", "b.ru", "c.ru", "d.ru", "e.ru", "f.ru", "g.ru", "h.ru", "avito.ru", "i.ru"]
 
 
 def test_competition_hot_niche():
-    serp = make_serp(6, ["a.ru", "b.ru", "c.ru", "d.ru", "e.ru", "f.ru", "g.ru", "h.ru", "avito.ru", "i.ru"],
-                     [""] * 8 + ["2 500 объявлений", ""])
-    c = an.competition_from_serp(serp)
+    serp = make_serp(6, HOT, texts=[""] * 8 + ["2 500 объявлений", ""],
+                     titles=["Ремонт кофемашин в Москве"] * 10, urls=[f"https://{d}/" for d in HOT])
+    c = an.competition_from_serp(serp, "ремонт кофемашин цена")
     assert c.providers == 9 and c.aggregators == 1 and c.supply == 2500
-    assert c.index >= 90
+    assert c.relevant == 10 and c.main_pages == 5 + 4  # корни всех 9 сайтов исполнителей
+    assert c.index >= 95
 
 
 def test_competition_quiet_niche():
     serp = make_serp(0, ["avito.ru", "profi.ru", "dzen.ru", "youtube.com", "x.ru"],
-                     ["12 объявлений", "3 мастера", "", "", ""])
-    c = an.competition_from_serp(serp)
-    assert c.providers == 1 and c.supply == 12 and c.info == 2
-    assert c.index < 25
+                     ["12 объявлений", "3 мастера", "", "", ""],
+                     titles=["Ремонт кофемашин", "", "Как починить кофемашину", "", "Бытовая техника"])
+    c = an.competition_from_serp(serp, "ремонт кофемашин")
+    assert c.providers == 1 and c.supply == 12 and c.info == 2 and c.relevant == 1 and c.main_pages == 0
+    assert c.index < 20
 
 
-def test_competition_without_supply_renormalizes():
-    c = an.competition_from_serp(make_serp(3, ["a.ru", "b.ru"]))
-    assert c.supply is None
-    assert c.index == pytest.approx(100 * (0.4 * 0.5 + 0.35 * 0.2) / 0.75, abs=0.1)
+def test_relevance_tolerates_missing_action_word_in_long_queries():
+    serp = make_serp(0, ["a.ru", "b.ru", "c.ru"],
+                     titles=["Автоматические ворота под ключ", "Ворота", "Ремонт кофемашин"])
+    assert an.competition_from_serp(serp, "установка автоматических ворот").relevant == 1
+    # у коротких запросов нужны все слова
+    assert an.competition_from_serp(serp, "ремонт ворот").relevant == 0
+
+
+def test_relevance_ignores_modifiers_and_needs_query():
+    serp = make_serp(0, ["a.ru"], titles=["Химчистка ковров на дому"])
+    assert an.competition_from_serp(serp, "химчистка ковров москва недорого").relevant == 1
+    assert an.competition_from_serp(serp).relevant == 0
+
+
+def test_competition_index_formula():
+    assert an.competition_index(0, 0, 0, 0, 0) == 0
+    assert an.competition_index(9, 10, 9, 10**6, 10) == 100
+    # без предложения вес 0.15 перераспределяется на остальные компоненты
+    expected = 100 * (0.35 * 0.5 + 0.25 * 0.2 + 0.15 * 0.2 + 0.10 * 0.2) / 0.85
+    assert an.competition_index(2, 2, 1, None, 2) == pytest.approx(expected, abs=0.1)
+    assert an.competition_index(1, 5, 1, 100, 5) < an.competition_index(3, 5, 1, 100, 5)
+
+
+def test_shops_counted():
+    c = an.competition_from_serp(make_serp(0, ["ozon.ru", "market.yandex.ru", "a.ru"]))
+    assert c.shops == 2 and c.providers == 1
 
 
 def test_prices_from_ads_and_docs():

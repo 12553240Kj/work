@@ -8,8 +8,10 @@ import math
 import re
 import statistics
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 
 from niche.parse import Serp, WordstatWords, normalize_phrase, word_set
+from niche.text import significant_stems
 
 # --- Спрос --------------------------------------------------------------------------------
 
@@ -87,7 +89,7 @@ AGGREGATOR_DOMAINS = {
     "avito.ru", "profi.ru", "uslugi.yandex.ru", "yandex.ru", "2gis.ru", "zoon.ru", "yell.ru",
     "flamp.ru", "youdo.com", "remontnik.ru", "orgpage.ru", "spr.ru", "uslugio.com", "kwork.ru",
     "fl.ru", "workzilla.com", "sravni.ru", "banki.ru", "cian.ru", "domclick.ru", "auto.ru", "drom.ru",
-    "market.yandex.ru", "ozon.ru", "wildberries.ru", "megamarket.ru", "kudago.com", "restoclub.ru",
+    "kudago.com", "restoclub.ru",
     "prodoctorov.ru", "napopravku.ru", "docdoc.ru", "sberhealth.ru", "pravoved.ru", "9111.ru",
     "vsetsveti.ru", "mskguru.ru", "moskvaa.ru", "cataloxy.ru", "hipdir.com", "tutu.ru", "ya.ru",
     "msk.ru", "mos.ru", "gosuslugi.ru", "hh.ru", "superjob.ru",
@@ -99,37 +101,77 @@ INFO_DOMAINS = {
     "rbc.ru", "ria.ru", "lenta.ru", "tinkoff.ru", "tbank.ru", "sberbank.ru", "pinterest.com",
     "ivd.ru", "forumhouse.ru", "drive2.ru", "krasotaimedicina.ru", "zen.yandex.ru",
 }
-_SUPPLY = re.compile(
-    r"(\d{1,3}(?:[ \u00a0]\d{3})+|\d{1,6})\s*(?:\+\s*)?"
-    r"(мастер|специалист|исполнител|объявлен|компани|организац|предложен|частн|салон|сервис|клиник|студи|фирм|адрес)",
-    re.IGNORECASE)
+SHOP_DOMAINS = {
+    "market.yandex.ru", "ozon.ru", "wildberries.ru", "megamarket.ru", "leroymerlin.ru", "vseinstrumenti.ru",
+    "dns-shop.ru", "mvideo.ru", "eldorado.ru", "citilink.ru", "petrovich.ru", "obi.ru", "lemanapro.ru",
+    "aliexpress.ru", "aliexpress.com", "kazanexpress.ru", "sbermegamarket.ru", "220-volt.ru", "castorama.ru",
+}
+_SUPPLY_WORDS = (
+    "мастер|специалист|исполнител|объявлен|компани|организац|предложен|частн|салон|сервис|клиник|студи|фирм"
+    "|адрес|фрилансер|профессионал|эксперт|анкет|резюме|бригад|предприят|центр"
+)
+_NUMBER = r"(\d{1,3}(?:[ \u00a0]\d{3})+|\d{1,6})\s*(?:\+\s*)?"
+_SUPPLY = re.compile(_NUMBER + rf"({_SUPPLY_WORDS})", re.IGNORECASE)
 _PRICE = re.compile(
     r"(?<![\d.,])(\d{1,3}(?:[ \u00a0]\d{3})+|\d{3,7})\s*(?:₽|руб\.?|рублей|р\.(?=\s|$|,)|р(?=\s|$|,))",
     re.IGNORECASE)
-ADS_CAP = 6
-WEIGHTS = {"ads": 0.40, "providers": 0.35, "supply": 0.25}
+
+# Веса индекса конкуренции. Реклама — сильнейший сигнал (за неё платят), но Яндекс показывает её
+# не при каждом запросе; поэтому рядом стоят сигналы, которые от показа рекламы не зависят.
+ADS_FULL = 4            # рекламных мест сверху, при которых компонента рекламы = 1
+MAIN_PAGES_FULL = 5     # главных страниц профильных сайтов в топ-10
+SUPPLY_FULL = 10_000    # исполнителей на агрегаторах
+INDEX_WEIGHTS = {"ads": 0.35, "relevant": 0.25, "main_pages": 0.15, "supply": 0.15, "providers": 0.10}
 
 
 def domain_kind(domain: str) -> str:
-    if domain in AGGREGATOR_DOMAINS or any(domain.endswith("." + d) for d in AGGREGATOR_DOMAINS):
+    if _in(domain, SHOP_DOMAINS):  # раньше агрегаторов: market.yandex.ru — магазин, а не yandex.ru
+        return "shop"
+    if _in(domain, AGGREGATOR_DOMAINS):
         return "aggregator"
-    if domain in INFO_DOMAINS or any(domain.endswith("." + d) for d in INFO_DOMAINS):
-        return "info"
-    if domain.endswith((".gov.ru", ".edu.ru")):
+    if _in(domain, INFO_DOMAINS) or domain.endswith((".gov.ru", ".edu.ru")):
         return "info"
     return "provider"
+
+
+def _in(domain: str, domains: set[str]) -> bool:
+    return domain in domains or any(domain.endswith("." + d) for d in domains)
 
 
 def _to_int(raw: str) -> int:
     return int(re.sub(r"[ \u00a0]", "", raw))
 
 
-def supply_counts(text: str) -> list[int]:
-    return [n for n in (_to_int(m.group(1)) for m in _SUPPLY.finditer(text)) if 1 <= n <= 200_000]
+def supply_counts(text: str, query_stems: tuple[str, ...] = ()) -> list[int]:
+    """Числа исполнителей из сниппетов агрегаторов: «175 мастеров», «138 сантехников», «826 объявлений».
+
+    Кроме общих слов («мастер», «специалист») подходит слово, начинающееся с основы из запроса.
+    """
+    found = [_to_int(m.group(1)) for m in _SUPPLY.finditer(text)]
+    heads = tuple(s[:5] for s in query_stems if len(s) >= 4)
+    if heads:
+        for m in re.finditer(_NUMBER + r"([а-яё]+)", text, re.IGNORECASE):
+            if m.group(2).lower().startswith(heads):
+                found.append(_to_int(m.group(1)))
+    return [n for n in found if 1 <= n <= 200_000]
 
 
 def prices(text: str) -> list[int]:
     return [n for n in (_to_int(m.group(1)) for m in _PRICE.finditer(text)) if 100 <= n <= 10_000_000]
+
+
+def competition_index(ads: int, relevant: int, main_pages: int, supply: int | None, providers: int) -> float:
+    """0 — пусто, 100 — перегрето. Без данных о предложении его вес делится между остальными."""
+    parts = {
+        "ads": min(ads, ADS_FULL) / ADS_FULL,
+        "relevant": min(relevant, 10) / 10,
+        "main_pages": min(main_pages, MAIN_PAGES_FULL) / MAIN_PAGES_FULL,
+        "providers": min(providers, 10) / 10,
+    }
+    if supply is not None:
+        parts["supply"] = min(math.log10(1 + supply) / math.log10(1 + SUPPLY_FULL), 1.0)
+    weight = sum(INDEX_WEIGHTS[k] for k in parts)
+    return round(100 * sum(INDEX_WEIGHTS[k] * v for k, v in parts.items()) / weight, 1)
 
 
 @dataclass
@@ -141,6 +183,9 @@ class Competition:
     supply: int | None
     prices: list[int] = field(default_factory=list)
     found: int | None = None
+    relevant: int = 0      # документов топ-10, в заголовке которых есть все значимые слова запроса
+    main_pages: int = 0    # главные страницы сайтов исполнителей в топ-10 (профильные сайты)
+    shops: int = 0         # интернет-магазины в топ-10: запрос скорее товарный
 
     @property
     def median_price(self) -> int | None:
@@ -148,28 +193,42 @@ class Competition:
 
     @property
     def index(self) -> float:
-        """0 — пусто, 100 — перегрето."""
-        parts = {
-            "ads": min(self.ads, ADS_CAP) / ADS_CAP,
-            "providers": min(self.providers, 10) / 10,
-        }
-        if self.supply is not None:
-            parts["supply"] = min(math.log10(1 + self.supply) / 3, 1.0)
-        weight = sum(WEIGHTS[k] for k in parts)
-        return round(100 * sum(WEIGHTS[k] * v for k, v in parts.items()) / weight, 1)
+        return competition_index(self.ads, self.relevant, self.main_pages, self.supply, self.providers)
 
 
-def competition_from_serp(serp: Serp) -> Competition:
-    kinds = [domain_kind(d.domain) for d in serp.docs[:10]]
+def _title_matches(title: str, stems: list[str]) -> bool:
+    """Заголовок про эту услугу: есть все значимые слова, а у длинных запросов — хотя бы 2/3 из них
+    (в заголовках часто опускают действие: «Автоматические ворота» вместо «Установка автоматических ворот»)."""
+    if not stems:
+        return False
+    words = re.findall(r"[a-zа-я0-9]+", normalize_phrase(title))
+    # Сравниваем по началу слова (до 6 букв): грубый стеммер не срезает все окончания
+    # («автоматических» и «автоматические»).
+    hits = sum(1 for s in stems if any(w.startswith(s[:6]) for w in words))
+    need = len(stems) if len(stems) <= 2 else math.ceil(len(stems) * 2 / 3)
+    return hits >= need
+
+
+def _is_main_page(url: str) -> bool:
+    return urlparse(url).path in ("", "/")
+
+
+def competition_from_serp(serp: Serp, query: str = "") -> Competition:
+    stems = [s for s in significant_stems(query, min_len=3)] if query else []
+    docs = serp.docs[:10]
+    kinds = [domain_kind(d.domain) for d in docs]
     supply: list[int] = []
     found_prices: list[int] = []
-    for doc, kind in zip(serp.docs[:10], kinds):
+    for doc, kind in zip(docs, kinds):
         text = f"{doc.title} {doc.text}"
         if kind == "aggregator":
-            supply.extend(supply_counts(text))
+            supply.extend(supply_counts(text, tuple(stems)))
         found_prices.extend(prices(text))
     for ad in serp.ads:
         found_prices.extend(prices(f"{ad.title} {ad.snippet}"))
     return Competition(
         ads=len(serp.ads), providers=kinds.count("provider"), aggregators=kinds.count("aggregator"),
-        info=kinds.count("info"), supply=max(supply) if supply else None, prices=found_prices, found=serp.found)
+        info=kinds.count("info"), supply=max(supply) if supply else None, prices=found_prices, found=serp.found,
+        relevant=sum(1 for d in docs if _title_matches(d.title, stems)),
+        main_pages=sum(1 for d, k in zip(docs, kinds) if k == "provider" and _is_main_page(d.url)),
+        shops=kinds.count("shop"))

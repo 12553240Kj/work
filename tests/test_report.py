@@ -11,13 +11,13 @@ def ts(year, month):
     return int(datetime(year, month, 1, tzinfo=timezone.utc).timestamp() * 1000)
 
 
-def comp(ads=0, providers=5, aggregators=3, info=0, supply=None, prices=()):
+def comp(ads=0, providers=5, aggregators=3, info=0, supply=None, prices=(), relevant=0, main_pages=0, shops=0):
     return Competition(ads=ads, providers=providers, aggregators=aggregators, info=info, supply=supply,
-                       prices=list(prices))
+                       prices=list(prices), relevant=relevant, main_pages=main_pages, shops=shops)
 
 
 def summary(index_ads=0, providers=5, supply=None, shops=0, info=0, aggregators=3):
-    return rp.summarize_competition([(comp(index_ads, providers, aggregators, info, supply), [], [], shops)])
+    return rp.summarize_competition([(comp(index_ads, providers, aggregators, info, supply, shops=shops), [], [])])
 
 
 # --- хвосты и спрос ---
@@ -89,28 +89,21 @@ def test_dynamics_requires_enough_months():
 
 # --- конкуренция ---
 
-def test_competition_index_bounds_and_monotonic():
-    assert rp.competition_index(0, 0, 0) == 0
-    assert rp.competition_index(10, 10, 10**6) == 100
-    assert rp.competition_index(1, 5, 100) < rp.competition_index(3, 5, 100)
-    assert rp.competition_index(1, 5, 100) < rp.competition_index(1, 5, 5000)
-    # без данных о предложении вес перераспределяется
-    assert 0 < rp.competition_index(2, 5, None) < 100
-
-
-def test_summarize_takes_max_ads_across_samples():
+def test_summarize_takes_max_ads_and_averages_the_rest():
     s = rp.summarize_competition([
-        (comp(ads=0, providers=4, supply=100, prices=[1000]), [], ["a.ru"], 0),
-        (comp(ads=3, providers=6, supply=None, prices=[2000]), ["ad.ru", "ad2.ru"], ["a.ru", "b.ru"], 1),
+        (comp(ads=0, providers=4, supply=100, prices=[1000], relevant=6, main_pages=1), [], ["a.ru"]),
+        (comp(ads=3, providers=6, supply=None, prices=[2000], relevant=8, main_pages=3, shops=1),
+         ["ad.ru", "ad2.ru"], ["a.ru", "b.ru"]),
     ])
     assert s.ads == 3
-    assert s.providers == 5
+    assert s.providers == 5 and s.relevant == 7 and s.main_pages == 2
     assert s.supply == 100
     assert s.samples == 2
     assert s.ad_domains == ["ad.ru", "ad2.ru"]
     assert s.top_domains == ["a.ru", "b.ru"]
     assert s.prices == [1000, 2000]
     assert s.shops == 1
+    assert s.index == rp.competition_index(3, 7, 2, 100, 5)
 
 
 def test_summarize_requires_samples():
@@ -141,7 +134,8 @@ def test_round_price(value, expected):
 
 def test_service_detection():
     assert rp.is_service_serp(summary(providers=5, aggregators=3))
-    assert not rp.is_service_serp(summary(providers=5, shops=3))
+    assert not rp.is_service_serp(summary(providers=5, shops=4))
+    assert rp.is_service_serp(summary(providers=3, aggregators=2, shops=3))  # смешанная выдача — ещё услуга
     assert not rp.is_service_serp(summary(providers=2, aggregators=1))
     assert not rp.is_service_serp(summary(providers=2, aggregators=2, info=6))
 

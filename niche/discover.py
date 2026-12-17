@@ -10,18 +10,7 @@ from dataclasses import dataclass, field
 
 from niche.analysis import INFO_MARKERS
 from niche.parse import normalize_phrase
-
-# Слова, которые не меняют суть услуги: география, цена, срочность, предлоги.
-MODIFIERS = frozenset("""
-в во на по и с со для у от до за из к о об при под над без через или а
-москва москве москвы московской московская подмосковье мо области область спб регионе районе метро
-цена цены цене ценам стоимость стоимости сколько стоит стоят недорого дешево дешевле недорогой недорогая
-недорогие бюджетный бюджетно прайс расценки тариф тарифы
-услуга услуги услугу заказать заказ закажите вызвать вызов срочно срочный срочная круглосуточно круглосуточный
-рядом близко отзывы отзыв рейтинг лучший лучшие хороший хорошая качественно качественный профессиональный
-профессиональная частный частная официальный сайт телефон адрес номер контакты недалеко онлайн
-дому дом выезд выездом выездной выездная мастер мастера мастеров специалист специалисты компания компании фирма
-""".split())
+from niche.text import MODIFIERS, significant_stems, stem  # noqa: F401 (реэкспорт)
 
 # Основы, по которым фраза похожа на заказ услуги.
 SERVICE_STEMS = (
@@ -73,25 +62,8 @@ CITY_MARKERS = (
     "минск", "крым", "калининград", "ярослав", "тул", "рязан", "твер", "калуг", "владимир",
 )
 
-_ENDINGS = sorted("""
-иями ями ами ого его ому ему ыми ими ией ией иях ях ах ов ев ей ой ий ый ая яя ое ее ые ие ую юю ом ем ам
-ям ию ия ие ии ью ья ье а я ы и е о у ю ь й
-""".split(), key=len, reverse=True)
-
-
-def stem(word: str) -> str:
-    if len(word) <= 4:
-        return word
-    for ending in _ENDINGS:
-        if word.endswith(ending) and len(word) - len(ending) >= 4:
-            return word[: -len(ending)]
-    return word
-
-
 def niche_key(phrase: str) -> str:
-    words = re.findall(r"[a-zа-я0-9]+", normalize_phrase(phrase))
-    stems = sorted({stem(w) for w in words if w not in MODIFIERS and len(w) > 1})
-    return " ".join(stems)
+    return " ".join(sorted(set(significant_stems(phrase, min_len=2))))
 
 
 def is_service_like(phrase: str) -> bool:
