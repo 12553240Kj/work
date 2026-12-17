@@ -153,3 +153,50 @@ def test_prices_from_ads_and_docs():
 def test_empty_serp_competition():
     c = an.competition_from_serp(Serp(found=0, empty=True))
     assert c.ads == 0 and c.providers == 0 and c.index == 0
+
+
+@pytest.mark.parametrize("title,url,expected", [
+    ("Ремонт кофемашин", "https://a.ru/", False),
+    ("Ремонт кофемашин в Москве", "https://a.ru/blog/remont", True),
+    ("Шугаринг", "https://a.ru/stati/shugaring/", True),
+    ("Шугаринг: что это такое и как проходит процедура", "https://a.ru/uslugi/shugaring/", True),
+    ("Сахарная эпиляция в Москве - низкая цена", "https://a.ru/depilyatsiya/", False),
+    ("Капельница на дому в Москве – цена вызова медсестры", "https://a.ru/services/kapelnica/", False),
+    ("Калькулятор растаможки автомобилей", "https://calcus.ru/rastamozhka-auto", True),
+    ("Как заказать ремонт кофемашины в Москве", "https://a.ru/remont/", False),
+    ("Услуги блогеров", "https://a.ru/blogger-services/", False),  # раздел должен совпасть целиком
+    ("Таможенный калькулятор", "https://drom.ru/world/calculator/", True),
+    ("Таможенная пошлина на автомобиль", "https://banki.ru/wikibank/poshlina/", True),
+])
+def test_is_article(title, url, expected):
+    assert an.is_article(title, url) is expected
+
+
+def test_articles_are_not_competitors():
+    domains = ["a.ru", "b.ru", "avito.ru", "c.ru"]
+    titles = ["Шугаринг: что это такое", "Шугаринг в Москве — цены", "Шугаринг в Москве: 135 мастеров",
+              "Шугаринг"]
+    urls = ["https://a.ru/uslugi/", "https://b.ru/", "https://avito.ru/moskva/shugaring", "https://c.ru/blog/x"]
+    c = an.competition_from_serp(make_serp(0, domains, titles=titles, urls=urls), "шугаринг")
+    assert c.articles == 2 and c.providers == 1 and c.aggregators == 1
+    assert c.relevant == 2 and c.main_pages == 1
+
+
+def test_info_sites_do_not_count_as_relevant():
+    serp = make_serp(0, ["ru.wikipedia.org", "gosuslugi.ru", "a.ru"], titles=["Растаможка автомобиля"] * 3)
+    c = an.competition_from_serp(serp, "растаможка автомобиля")
+    assert c.info == 2 and c.relevant == 1
+
+
+def test_ad_network_links_are_skipped():
+    domains = ["yandex.ru"] + [f"s{i}.ru" for i in range(10)]
+    urls = ["https://yandex.ru/an/count/WuOejI"] + [f"https://s{i}.ru/" for i in range(10)]
+    c = an.competition_from_serp(make_serp(0, domains, titles=["Ремонт"] * 11, urls=urls), "ремонт")
+    assert c.aggregators == 0 and c.providers == 10 and c.relevant == 10
+
+
+def test_shop_journal_is_article_not_shop():
+    serp = make_serp(0, ["journal.citilink.ru", "ozon.ru"], titles=["Генеральная уборка: как убраться", "Швабра"],
+                     urls=["https://journal.citilink.ru/articles/uborka", "https://ozon.ru/product/1"])
+    c = an.competition_from_serp(serp, "уборка квартир")
+    assert c.articles == 1 and c.shops == 1

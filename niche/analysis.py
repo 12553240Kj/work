@@ -115,6 +115,19 @@ GOV_DOMAINS = {
     "fssp.ru", "notariat.ru", "мвд.рф", "гибдд.рф",
 }
 _GOV_PATTERN = re.compile(r"(^|\.)gov(\.|$)|(^|\.)mse\.|rosseti")
+# Статьи и калькуляторы на сайтах исполнителей и агрегаторов: такая страница отвечает на вопрос,
+# а не продаёт услугу, поэтому конкурентом за заказ её не считаем.
+_ARTICLE_PATH = re.compile(
+    r"/(blog|stati|statyi|statya|articles?|journal|wiki|wikibank|press|media|mag|text|news|novosti|poleznoe"
+    r"|information|faq|sovety|spravka|knowledge|baza-znanij|encyclopedia|guides?|vopros|questions?|otvety"
+    r"|answers|posts?|publications?|tool|calc|calculator|kalkulyator)(/|$)", re.IGNORECASE)
+_ARTICLE_TITLE = re.compile(
+    r"что это|что такое|\bкак |калькулятор|инструкци|гайд|плюсы и минус|\?|пошагов|самостоятельно"
+    r"|своими руками|\bвиды |советы|чем отлича|зачем|почему|сколько стоит|разбираемся|рассказываем"
+    r"|руководство|полезн", re.IGNORECASE)
+_COMMERCIAL_TITLE = re.compile(
+    r"москв|цен[аыу]|стоимост|заказ|услуг|вызов|вызват|недорого|₽|руб|под ключ|от \d|прайс|выезд"
+    r"|круглосуточ|срочн|на дом", re.IGNORECASE)
 _SUPPLY_WORDS = (
     "мастер|специалист|исполнител|объявлен|компани|организац|предложен|частн|салон|сервис|клиник|студи|фирм"
     "|адрес|фрилансер|профессионал|эксперт|анкет|резюме|бригад|предприят|центр"
@@ -142,6 +155,19 @@ def domain_kind(domain: str) -> str:
             or domain.endswith((".gov.ru", ".edu.ru")):
         return "info"
     return "provider"
+
+
+def is_article(title: str, url: str) -> bool:
+    """Информационная страница: раздел статей в адресе или «вопросный» заголовок без признаков продажи."""
+    if _ARTICLE_PATH.search(urlparse(url).path):
+        return True
+    return bool(_ARTICLE_TITLE.search(title)) and not _COMMERCIAL_TITLE.search(title)
+
+
+def _is_ad_network(url: str) -> bool:
+    """Ссылки рекламной сети Яндекса, иногда попадающие в органику: не документ выдачи."""
+    u = urlparse(url)
+    return u.netloc.endswith("yandex.ru") and u.path.startswith(("/an/count", "/clck/"))
 
 
 def _in(domain: str, domains: set[str]) -> bool:
@@ -193,9 +219,10 @@ class Competition:
     supply: int | None
     prices: list[int] = field(default_factory=list)
     found: int | None = None
-    relevant: int = 0      # документов топ-10, в заголовке которых есть все значимые слова запроса
+    relevant: int = 0      # страниц исполнителей и агрегаторов в топ-10 с услугой в заголовке (не статей)
     main_pages: int = 0    # главные страницы сайтов исполнителей в топ-10 (профильные сайты)
     shops: int = 0         # интернет-магазины в топ-10: запрос скорее товарный
+    articles: int = 0      # статьи и калькуляторы на сайтах исполнителей и агрегаторов
 
     @property
     def median_price(self) -> int | None:
@@ -225,8 +252,13 @@ def _is_main_page(url: str) -> bool:
 
 def competition_from_serp(serp: Serp, query: str = "") -> Competition:
     stems = [s for s in significant_stems(query, min_len=3)] if query else []
-    docs = serp.docs[:10]
-    kinds = [domain_kind(d.domain) for d in docs]
+    docs = [d for d in serp.docs if not _is_ad_network(d.url)][:10]
+    kinds = []
+    for d in docs:
+        kind = domain_kind(d.domain)
+        if kind in ("provider", "aggregator", "shop") and is_article(d.title, d.url):
+            kind = "article"
+        kinds.append(kind)
     supply: list[int] = []
     found_prices: list[int] = []
     for doc, kind in zip(docs, kinds):
@@ -239,6 +271,7 @@ def competition_from_serp(serp: Serp, query: str = "") -> Competition:
     return Competition(
         ads=len(serp.ads), providers=kinds.count("provider"), aggregators=kinds.count("aggregator"),
         info=kinds.count("info"), supply=max(supply) if supply else None, prices=found_prices, found=serp.found,
-        relevant=sum(1 for d in docs if _title_matches(d.title, stems)),
+        relevant=sum(1 for d, k in zip(docs, kinds) if k in ("provider", "aggregator")
+                     and _title_matches(d.title, stems)),
         main_pages=sum(1 for d, k in zip(docs, kinds) if k == "provider" and _is_main_page(d.url)),
-        shops=kinds.count("shop"))
+        shops=kinds.count("shop"), articles=kinds.count("article"))

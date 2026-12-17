@@ -11,13 +11,15 @@ def ts(year, month):
     return int(datetime(year, month, 1, tzinfo=timezone.utc).timestamp() * 1000)
 
 
-def comp(ads=0, providers=5, aggregators=3, info=0, supply=None, prices=(), relevant=0, main_pages=0, shops=0):
+def comp(ads=0, providers=5, aggregators=3, info=0, supply=None, prices=(), relevant=0, main_pages=0, shops=0,
+         articles=0):
     return Competition(ads=ads, providers=providers, aggregators=aggregators, info=info, supply=supply,
-                       prices=list(prices), relevant=relevant, main_pages=main_pages, shops=shops)
+                       prices=list(prices), relevant=relevant, main_pages=main_pages, shops=shops, articles=articles)
 
 
-def summary(index_ads=0, providers=5, supply=None, shops=0, info=0, aggregators=3):
-    return rp.summarize_competition([(comp(index_ads, providers, aggregators, info, supply, shops=shops), [], [])])
+def summary(index_ads=0, providers=5, supply=None, shops=0, info=0, aggregators=3, articles=0):
+    return rp.summarize_competition([(comp(index_ads, providers, aggregators, info, supply, shops=shops,
+                                           articles=articles), [], [])])
 
 
 # --- хвосты и спрос ---
@@ -138,6 +140,9 @@ def test_service_detection():
     assert rp.is_service_serp(summary(providers=3, aggregators=2, shops=3))  # смешанная выдача — ещё услуга
     assert not rp.is_service_serp(summary(providers=2, aggregators=1))
     assert not rp.is_service_serp(summary(providers=2, aggregators=2, info=6))
+    # статьи на сайтах исполнителей вместе со справочниками: выдача информационная
+    assert not rp.is_service_serp(summary(providers=4, aggregators=0, info=2, articles=4))
+    assert rp.is_service_serp(summary(providers=4, aggregators=0, info=1, articles=4))
 
 
 def low_comp():
