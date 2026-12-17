@@ -255,7 +255,21 @@ h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
   margin-left: 4px;
 }
 .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 12px; padding: 3px; }
-.seg button { border: 0; background: transparent; border-radius: 9px; min-height: 38px; padding: 0 10px; cursor: pointer; font-size: 14px; }
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  border-radius: 9px;
+  min-height: 38px;
+  min-width: 40px;
+  padding: 0 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+@media (max-width: 480px) { .seg .lbl { display: none; } }
 .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
 
 .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
