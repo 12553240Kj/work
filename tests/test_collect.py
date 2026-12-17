@@ -113,3 +113,39 @@ def test_main_requires_credentials(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("XMLRIVER_USER", raising=False)
     monkeypatch.delenv("XMLRIVER_KEY", raising=False)
     assert collect.main(["--job", str(tmp_path / "j.bin"), "--data-dir", str(tmp_path)]) == 2
+
+
+class FlakyStore(ResultStore):
+    def __init__(self, *a, fail_times=1, **kw):
+        super().__init__(*a, **kw)
+        self.fail_times = fail_times
+
+    def write_part(self, records):
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise RuntimeError("push rejected")
+        return super().write_part(records)
+
+
+def test_failed_flush_keeps_records_for_next_flush(tmp_path):
+    api = FakeApi()
+    client = Client("u", "k", fetch=api.fetch, sleep=lambda s: None)
+    guard = BudgetGuard(client.balance, 0, 0.025)
+    store = FlakyStore(tmp_path, "t", KEY, fail_times=1)
+    logs = []
+    ticks = iter(range(0, 10_000_000, 1000))
+    summary = collect.run_job(job(["a", "b", "c"]), client, guard, store, threads=1, flush_seconds=1,
+                              clock=lambda: next(ticks), log=logs.append)
+    assert summary.ok == 3
+    assert {r["task"]["query"] for r in store.iter_records()} == {"a", "b", "c"}
+    assert any("flush failed" in m for m in logs)
+
+
+def test_final_flush_failure_is_raised(tmp_path, monkeypatch):
+    api = FakeApi()
+    client = Client("u", "k", fetch=api.fetch, sleep=lambda s: None)
+    guard = BudgetGuard(client.balance, 0, 0.025)
+    store = FlakyStore(tmp_path, "t", KEY, fail_times=99)
+    monkeypatch.setattr(collect.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError):
+        collect.run_job(job(["a"]), client, guard, store, threads=1, log=lambda m: None)

@@ -53,7 +53,8 @@ def validate_job(job: dict) -> None:
 
 def run_job(job: dict, client: Client, guard: BudgetGuard, store: ResultStore, *,
             threads: int = 5, flush_seconds: float = 300, max_seconds: float = 5 * 3600,
-            clock: Callable[[], float] = time.monotonic) -> Summary:
+            clock: Callable[[], float] = time.monotonic,
+            log: Callable[[str], None] = lambda m: print(m, flush=True)) -> Summary:
     validate_job(job)
     summary = Summary()
     unique: dict[str, Task] = {}
@@ -113,25 +114,47 @@ def run_job(job: dict, client: Client, guard: BudgetGuard, store: ResultStore, *
                     summary.failed += 1
                     summary.errors[str(record["code"])] = summary.errors.get(str(record["code"]), 0) + 1
 
-    def flush() -> None:
+    def flush() -> bool:
         with lock:
-            records, buffer[:] = list(buffer), []
-        store.write_part(records)
+            records = list(buffer)
+        if not records:
+            return True
+        try:
+            store.write_part(records)
+        except Exception as exc:  # запись не удалась: записи остаются в буфере до следующей попытки
+            log(f"flush failed ({type(exc).__name__}); {len(records)} records kept in memory")
+            return False
+        with lock:
+            del buffer[:len(records)]
+        log(f"saved {len(records)} records; ok={summary.ok} failed={summary.failed}")
+        return True
+
+    def final_flush(attempts: int = 3) -> None:
+        for attempt in range(attempts):
+            if flush():
+                return
+            time.sleep(min(5 * (attempt + 1), 15) if attempt < attempts - 1 else 0)
+        raise RuntimeError("could not save collected records")
 
     last_flush = clock()
-    with ThreadPoolExecutor(max_workers=max(1, threads)) as pool:
-        futures = [pool.submit(worker) for _ in range(max(1, threads))]
-        while not all(f.done() for f in futures):
-            time.sleep(0.2)
-            now = clock()
-            if now - started >= max_seconds:
-                halt("time limit")
-            if now - last_flush >= flush_seconds:
-                flush()
-                last_flush = now
-        for f in futures:
-            f.result()
-    flush()
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, threads)) as pool:
+            futures = [pool.submit(worker) for _ in range(max(1, threads))]
+            while not all(f.done() for f in futures):
+                time.sleep(0.2)
+                now = clock()
+                if now - started >= max_seconds:
+                    halt("time limit")
+                if now - last_flush >= flush_seconds:
+                    flush()
+                    last_flush = now
+            for f in futures:
+                f.result()
+    except BaseException:
+        stop.set()
+        raise
+    finally:
+        final_flush()
     summary.not_started = summary.total - summary.skipped_done - summary.ok - summary.failed
     return summary
 
