@@ -1,0 +1,40 @@
+# Передаёт аналитику транспортный ключ (зашифрован его открытым ключом) и замеряет цены xmlriver.
+name: bootstrap
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bootstrap.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xmlriver
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - run: pip install -q -r requirements.txt
+      - name: Configure git for the data branch
+        run: |
+          git -C data config user.name "github-actions[bot]"
+          git -C data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Bootstrap and probe
+        env:
+          XMLRIVER_USER: ${{ secrets.XMLRIVER_USER }}
+          XMLRIVER_KEY: ${{ secrets.XMLRIVER_KEY }}
+        run: python -m niche.bootstrap --recipient-file keys/analyst.age.pub --data-dir data --probe --git

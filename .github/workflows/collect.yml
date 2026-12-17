@@ -1,0 +1,64 @@
+# Выполняет зашифрованные задания из jobs/ и складывает результаты в ветку data.
+name: collect
+
+on:
+  push:
+    branches: [main]
+    paths: ['jobs/*.bin']
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Путь к файлу задания, например jobs/wave1.bin'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xmlriver
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r requirements.txt
+      - name: Configure git for the data branch
+        run: |
+          git -C data config user.name "github-actions[bot]"
+          git -C data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Pick job files
+        id: jobs
+        env:
+          INPUT_JOB: ${{ github.event.inputs.job }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$INPUT_JOB" ]; then
+            files="$INPUT_JOB"
+          else
+            files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- 'jobs/*.bin' | tr '\n' ' ')
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - name: Collect
+        env:
+          XMLRIVER_USER: ${{ secrets.XMLRIVER_USER }}
+          XMLRIVER_KEY: ${{ secrets.XMLRIVER_KEY }}
+          FILES: ${{ steps.jobs.outputs.files }}
+        run: |
+          status=0
+          for f in $FILES; do
+            echo "job: $f"
+            python -m niche.collect --job "$f" --data-dir data --git || status=1
+          done
+          exit $status
