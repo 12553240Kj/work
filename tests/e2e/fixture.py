@@ -33,6 +33,7 @@ def make_report(seed: int = 7) -> dict:
             "competition": {
                 "index": rnd.randint(5, 95), "ads": rnd.randint(0, 6), "providers": rnd.randint(0, 10),
                 "aggregators": rnd.randint(0, 6), "info": 0, "supply": rnd.randint(5, 900),
+                "relevant": rnd.randint(0, 10), "main_pages": rnd.randint(0, 5), "samples": 2, "articles": 3,
                 "ad_domains": ["example.com"], "top_domains": ["example.org"],
             },
             "ticket": {"min": ticket // 2, "max": ticket * 2, "typ": ticket, "src": "serp", "samples": [ticket]},

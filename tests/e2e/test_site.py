@@ -151,6 +151,9 @@ def test_detail_sheet_opens_and_closes(page, site_url, report):
     first = sorted([n for n in report["niches"] if n["cls"] == "diamond"], key=lambda n: (-n["score"], n["name"]))[0]
     assert page.inner_text("#detail-title") == first["name"]
     assert page.locator("#detail svg.spark").count() == 1
+    detail = page.inner_text("#detail")
+    assert "Замеров выдачи: 2" in detail and "3 статьи" in detail
+    assert "профильных сайтов" in detail
     assert f"n={first['id']}" in page.url
     page.keyboard.press("Escape")
     assert page.is_hidden("#sheet")

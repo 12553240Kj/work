@@ -406,11 +406,15 @@ function detail(n) {
     n.tails?.length ? tailsList(n.tails) : null));
 
   out.push(section('Конкуренция в выдаче Яндекса (Москва)',
+    c.samples > 1 ? h('p', { class: 'muted' }, `Замеров выдачи: ${c.samples}. Реклама — максимум по замерам, остальное — среднее.`) : null,
     h('div', { class: 'comp-grid' },
       stat(`${c.ads}`, 'реклам в спецразмещении'),
+      stat(`${c.relevant ?? '—'}`, 'страниц под эту услугу в топ-10'),
+      stat(`${c.main_pages ?? '—'}`, 'профильных сайтов (главные страницы)'),
+      stat(c.supply ? num(c.supply) : '—', 'исполнителей на агрегаторах'),
       stat(`${c.providers}`, 'сайтов исполнителей в топ-10'),
-      stat(`${c.aggregators}`, 'агрегаторов в топ-10'),
-      stat(c.supply ? num(c.supply) : '—', 'исполнителей на агрегаторах')),
+      stat(`${c.aggregators}`, 'агрегаторов в топ-10')),
+    c.articles ? h('p', { class: 'muted' }, `Ещё ${c.articles} ${plural(c.articles, ['статья', 'статьи', 'статей'])} в топ-10: их не считаем конкурентами.`) : null,
     c.ad_domains?.length ? h('p', { class: 'muted' }, 'Рекламируются: ', c.ad_domains.join(', ')) : h('p', { class: 'muted' }, 'Рекламы по запросу нет.'),
     c.top_domains?.length ? h('p', { class: 'muted' }, 'В топе: ', c.top_domains.join(', ')) : null));
 
