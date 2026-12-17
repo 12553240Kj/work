@@ -272,6 +272,7 @@ h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
 }
 .chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .chip-n { color: var(--ink-2); margin-left: 6px; }
+.chip-empty { opacity: 0.45; }
 
 .filters {
   margin-top: 10px;

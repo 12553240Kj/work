@@ -268,6 +268,7 @@ function render() {
   if (isMethod) return;
   const list = applyFilters(state.report.niches, f, state.sphereLabels);
   state.current = list;
+  updateSphereCounts(f);
   const total = list.length;
   $('#result-line').textContent = `${num(total)} ${plural(total, ['ниша', 'ниши', 'ниш'])}`
     + (f.tab === 'all' ? '' : ` · ${CLASS_INFO[f.tab].label.toLowerCase()}`);
@@ -283,6 +284,19 @@ function render() {
     state.map.setData(context, list);
   }
   renderList(list);
+}
+
+// Счётчики на чипах сфер показывают, сколько ниш останется при текущих фильтрах (без учёта самих сфер).
+function updateSphereCounts(f) {
+  const counts = {};
+  for (const n of applyFilters(state.report.niches, { ...f, spheres: [] }, state.sphereLabels)) {
+    counts[n.sphere] = (counts[n.sphere] ?? 0) + 1;
+  }
+  for (const chip of document.querySelectorAll('#sphere-chips .chip')) {
+    const n = counts[chip.dataset.sphere] ?? 0;
+    chip.querySelector('.chip-n').textContent = num(n);
+    chip.classList.toggle('chip-empty', n === 0);
+  }
 }
 
 function renderQuick(visible) {
