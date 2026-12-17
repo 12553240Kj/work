@@ -201,6 +201,13 @@ function bindControls() {
     const card = e.target.closest('.card');
     if (card) openDetail(card.dataset.id);
   });
+  $('#list').addEventListener('keydown', (e) => {
+    const card = e.target.closest('.card');
+    if (card && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      openDetail(card.dataset.id);
+    }
+  });
   $('#quick').addEventListener('click', (e) => {
     const card = e.target.closest('[data-id]');
     if (card) openDetail(card.dataset.id);
@@ -334,6 +341,7 @@ function trendTag(trend) {
 function openDetail(id, push = true) {
   const n = state.byId.get(id);
   if (!n) return;
+  state.returnFocus = document.activeElement;
   state.openId = id;
   $('#detail').replaceChildren(...detail(n));
   const sheet = $('#sheet');
@@ -349,6 +357,7 @@ function closeDetail(push = true) {
   state.openId = null;
   $('#sheet').hidden = true;
   document.body.classList.remove('no-scroll');
+  if (state.returnFocus?.isConnected) state.returnFocus.focus({ preventScroll: true });
   if (push) pushHash();
 }
 

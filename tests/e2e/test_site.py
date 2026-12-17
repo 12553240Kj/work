@@ -153,6 +153,18 @@ def test_detail_sheet_opens_and_closes(page, site_url, report):
     assert page.errors == []
 
 
+def test_keyboard_opens_card_and_restores_focus(page, site_url):
+    unlock(page, site_url)
+    page.wait_for_selector("#app:not([hidden])", timeout=20000)
+    first = page.locator("#list .card").first
+    first.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#sheet:not([hidden])")
+    page.keyboard.press("Escape")
+    assert page.is_hidden("#sheet")
+    assert page.evaluate("document.activeElement.classList.contains('card')")
+
+
 def test_plan_section_and_deep_link(page, site_url):
     page.goto(site_url + "#tab=all&n=t000")
     page.fill("#pw", PASSWORD)
