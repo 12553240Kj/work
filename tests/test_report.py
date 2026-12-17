@@ -12,14 +12,15 @@ def ts(year, month):
 
 
 def comp(ads=0, providers=5, aggregators=3, info=0, supply=None, prices=(), relevant=0, main_pages=0, shops=0,
-         articles=0):
+         articles=0, commercial=5, products=0):
     return Competition(ads=ads, providers=providers, aggregators=aggregators, info=info, supply=supply,
-                       prices=list(prices), relevant=relevant, main_pages=main_pages, shops=shops, articles=articles)
+                       prices=list(prices), relevant=relevant, main_pages=main_pages, shops=shops, articles=articles,
+                       commercial=commercial, products=products)
 
 
-def summary(index_ads=0, providers=5, supply=None, shops=0, info=0, aggregators=3, articles=0):
+def summary(index_ads=0, providers=5, supply=None, shops=0, info=0, aggregators=3, articles=0, commercial=5, products=0):
     return rp.summarize_competition([(comp(index_ads, providers, aggregators, info, supply, shops=shops,
-                                           articles=articles), [], [])])
+                                           articles=articles, commercial=commercial, products=products), [], [])])
 
 
 # --- хвосты и спрос ---
@@ -116,7 +117,7 @@ def test_extra_sample_never_lowers_index():
 
 
 def test_informational_base_query_rescued_by_commercial_sample():
-    info = comp(ads=0, providers=1, aggregators=0, info=3, articles=6)
+    info = comp(ads=0, providers=1, aggregators=0, info=3, articles=6, commercial=0)
     commercial = comp(ads=2, providers=6, aggregators=2, info=0, articles=0, relevant=7)
     assert not rp.is_service_serp(rp.summarize_competition([(info, [], [])]))
     assert rp.is_service_serp(rp.summarize_competition([(info, [], []), (commercial, [], [])]))
@@ -157,6 +158,11 @@ def test_service_detection():
     # статьи на сайтах исполнителей вместе со справочниками: выдача информационная
     assert not rp.is_service_serp(summary(providers=4, aggregators=0, info=2, articles=4))
     assert rp.is_service_serp(summary(providers=4, aggregators=0, info=1, articles=4))
+    # в топе почти никто не продаёт услугу (фильмы, термины) — не рынок услуг
+    assert not rp.is_service_serp(summary(providers=8, aggregators=2, commercial=2))
+    # заголовки «купить», «каталог» — товарный запрос
+    assert not rp.is_service_serp(summary(providers=8, aggregators=2, commercial=6, products=4))
+    assert rp.is_service_serp(summary(providers=8, aggregators=2, commercial=6, products=3))
 
 
 def low_comp():

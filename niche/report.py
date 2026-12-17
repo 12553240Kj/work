@@ -139,6 +139,8 @@ class CompetitionSummary:
     relevant: int = 0
     main_pages: int = 0
     articles: int = 0
+    commercial: int = 0
+    products: int = 0
     ad_domains: list[str] = field(default_factory=list)
     top_domains: list[str] = field(default_factory=list)
     prices: list[int] = field(default_factory=list)
@@ -175,7 +177,8 @@ def summarize_competition(samples: list[tuple[Competition, list[str], list[str]]
         index=competition_index(ads, relevant, main_pages, supply, providers), ads=ads, providers=providers,
         aggregators=most("aggregators"), info=least("info"), shops=least("shops"), supply=supply,
         samples=len(samples), relevant=relevant, main_pages=main_pages, ad_domains=ad_domains[:6],
-        top_domains=top_domains[:6], prices=[p for c in comps for p in c.prices], articles=least("articles"))
+        top_domains=top_domains[:6], prices=[p for c in comps for p in c.prices], articles=least("articles"),
+        commercial=most("commercial"), products=least("products"))
 
 
 # --- Чек -----------------------------------------------------------------------------------------
@@ -218,7 +221,11 @@ def is_service_serp(comp: CompetitionSummary) -> bool:
     """Выдача похожа на рынок услуг, а не на магазин или справочник."""
     if comp.shops >= 4:  # магазины занимают почти половину топа — запрос товарный
         return False
+    if comp.products >= 4:  # заголовки «купить», «каталог»: продают товар, а не услугу
+        return False
     if comp.info + comp.articles >= 6:  # топ занят справочниками и статьями: спрашивают «как», а не «кто»
+        return False
+    if comp.commercial < 3:  # почти никто в топе не предлагает услугу: фильмы, термины, новости
         return False
     return comp.providers + comp.aggregators >= 4
 

@@ -200,3 +200,19 @@ def test_shop_journal_is_article_not_shop():
                      urls=["https://journal.citilink.ru/articles/uborka", "https://ozon.ru/product/1"])
     c = an.competition_from_serp(serp, "уборка квартир")
     assert c.articles == 1 and c.shops == 1
+
+
+def test_commercial_and_product_titles_counted():
+    domains = ["a.ru", "b.ru", "c.ru", "d.ru", "e.ru"]
+    titles = ["Ремонт кофемашин в Москве — цены", "Вызов мастера на дом", "Кофемашины — купить в интернет-магазине",
+              "Ремонт кофемашин: как это работает?", "Каталог кофемашин в наличии"]
+    urls = ["https://a.ru/", "https://b.ru/remont", "https://c.ru/catalog", "https://d.ru/blog/x", "https://e.ru/k"]
+    c = an.competition_from_serp(make_serp(0, domains, titles=titles, urls=urls), "ремонт кофемашин")
+    assert c.commercial == 2  # статья d.ru и товарные страницы не в счёт; c.ru — «интернет-магазин» без услуги
+    assert c.products == 2
+
+
+def test_product_words_need_whole_words():
+    serp = make_serp(0, ["a.ru"], titles=["Регистрация товарного знака под ключ"])
+    c = an.competition_from_serp(serp, "регистрация товарного знака")
+    assert c.products == 0 and c.commercial == 1

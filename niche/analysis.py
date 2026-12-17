@@ -137,6 +137,14 @@ _SUPPLY = re.compile(_NUMBER + rf"({_SUPPLY_WORDS})", re.IGNORECASE)
 _PRICE = re.compile(
     r"(?<![\d.,])(\d{1,3}(?:[ \u00a0]\d{3})+|\d{3,7})\s*(?:₽|руб\.?|рублей|р\.(?=\s|$|,)|р(?=\s|$|,))",
     re.IGNORECASE)
+# Признаки страницы, продающей услугу, и страницы, продающей товар (по заголовку документа).
+_SERVICE_TITLE = re.compile(
+    r"москв|цен[аыуе]|стоимост|заказ|услуг|вызов|вызват|недорого|₽|руб|под ключ|от \d|прайс|выезд"
+    r"|круглосуточ|срочн|на дом|мастер|специалист|компани|сервис|студи|салон|клиник|агентств|бюро|центр",
+    re.IGNORECASE)
+_PRODUCT_TITLE = re.compile(
+    r"\bкупить|\bмагазин|каталог|в наличии|\bтовары\b|\bоптом|в розницу|маркетплейс|скидк|артикул|в корзину",
+    re.IGNORECASE)
 
 # Веса индекса конкуренции. Реклама — сильнейший сигнал (за неё платят), но Яндекс показывает её
 # не при каждом запросе; поэтому рядом стоят сигналы, которые от показа рекламы не зависят.
@@ -223,6 +231,8 @@ class Competition:
     main_pages: int = 0    # главные страницы сайтов исполнителей в топ-10 (профильные сайты)
     shops: int = 0         # интернет-магазины в топ-10: запрос скорее товарный
     articles: int = 0      # статьи и калькуляторы на сайтах исполнителей и агрегаторов
+    commercial: int = 0    # страниц исполнителей и агрегаторов с признаками продажи услуги в заголовке
+    products: int = 0      # документов с признаками продажи товара в заголовке («купить», «каталог»)
 
     @property
     def median_price(self) -> int | None:
@@ -274,4 +284,6 @@ def competition_from_serp(serp: Serp, query: str = "") -> Competition:
         relevant=sum(1 for d, k in zip(docs, kinds) if k in ("provider", "aggregator")
                      and _title_matches(d.title, stems)),
         main_pages=sum(1 for d, k in zip(docs, kinds) if k == "provider" and _is_main_page(d.url)),
-        shops=kinds.count("shop"), articles=kinds.count("article"))
+        shops=kinds.count("shop"), articles=kinds.count("article"),
+        commercial=sum(1 for d, k in zip(docs, kinds) if k in ("provider", "aggregator") and _SERVICE_TITLE.search(d.title)),
+        products=sum(1 for d in docs if _PRODUCT_TITLE.search(d.title)))
