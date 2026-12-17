@@ -47,7 +47,9 @@ def test_zero_total():
 @pytest.mark.parametrize("domain,kind", [
     ("avito.ru", "aggregator"), ("uslugi.yandex.ru", "aggregator"), ("spb.zoon.ru", "aggregator"),
     ("dzen.ru", "info"), ("nalog.gov.ru", "info"), ("topcoff.ru", "provider"), ("ozon.ru", "shop"),
-    ("msk.leroymerlin.ru", "shop"),
+    ("msk.leroymerlin.ru", "shop"), ("gosuslugi.ru", "info"), ("mos.ru", "info"), ("47.gbmse.ru", "info"),
+    ("utp.rossetimr.ru", "info"), ("mintrud.gov.ru", "info"), ("clients.rosseti-sz.ru", "info"),
+    ("governor-shop.ru", "provider"),
 ])
 def test_domain_kind(domain, kind):
     assert an.domain_kind(domain) == kind

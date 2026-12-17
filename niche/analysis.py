@@ -92,7 +92,7 @@ AGGREGATOR_DOMAINS = {
     "kudago.com", "restoclub.ru",
     "prodoctorov.ru", "napopravku.ru", "docdoc.ru", "sberhealth.ru", "pravoved.ru", "9111.ru",
     "vsetsveti.ru", "mskguru.ru", "moskvaa.ru", "cataloxy.ru", "hipdir.com", "tutu.ru", "ya.ru",
-    "msk.ru", "mos.ru", "gosuslugi.ru", "hh.ru", "superjob.ru",
+    "msk.ru", "hh.ru", "superjob.ru",
 }
 INFO_DOMAINS = {
     "ru.wikipedia.org", "wikipedia.org", "youtube.com", "rutube.ru", "dzen.ru", "pikabu.ru",
@@ -106,6 +106,15 @@ SHOP_DOMAINS = {
     "dns-shop.ru", "mvideo.ru", "eldorado.ru", "citilink.ru", "petrovich.ru", "obi.ru", "lemanapro.ru",
     "aliexpress.ru", "aliexpress.com", "kazanexpress.ru", "sbermegamarket.ru", "220-volt.ru", "castorama.ru",
 }
+# Госорганы и сетевые компании: их страницы в топе означают «как оформить самому», а не рынок услуг.
+GOV_DOMAINS = {
+    "gosuslugi.ru", "mos.ru", "nalog.ru", "rosreestr.ru", "fbmse.ru", "gbmse.ru", "dszn.ru", "mvd.ru",
+    "xn--90adear.xn--p1ai", "rospotrebnadzor.ru", "rosseti.ru", "rossetimr.ru", "mosoblenergo.ru", "moesk.ru",
+    "mrsk-1.ru", "uneco.ru", "iesk.ru", "mosenergosbyt.ru", "gu.spb.ru", "gub.nso.ru", "mintrud.ru",
+    "kontur.ru", "kontur-extern.ru", "advgazeta.ru", "pravo.ru", "rg.ru", "fns.ru", "sfr.ru", "pfr.ru",
+    "fssp.ru", "notariat.ru", "мвд.рф", "гибдд.рф",
+}
+_GOV_PATTERN = re.compile(r"(^|\.)gov(\.|$)|(^|\.)mse\.|rosseti")
 _SUPPLY_WORDS = (
     "мастер|специалист|исполнител|объявлен|компани|организац|предложен|частн|салон|сервис|клиник|студи|фирм"
     "|адрес|фрилансер|профессионал|эксперт|анкет|резюме|бригад|предприят|центр"
@@ -129,7 +138,8 @@ def domain_kind(domain: str) -> str:
         return "shop"
     if _in(domain, AGGREGATOR_DOMAINS):
         return "aggregator"
-    if _in(domain, INFO_DOMAINS) or domain.endswith((".gov.ru", ".edu.ru")):
+    if _in(domain, INFO_DOMAINS) or _in(domain, GOV_DOMAINS) or _GOV_PATTERN.search(domain) \
+            or domain.endswith((".gov.ru", ".edu.ru")):
         return "info"
     return "provider"
 
