@@ -42,12 +42,13 @@ jobs:
         id: jobs
         env:
           INPUT_JOB: ${{ github.event.inputs.job }}
-          BEFORE: ${{ github.event.before }}
         run: |
+          # Ожидающий запуск в группе concurrency вытесняется более новым, поэтому каждый запуск
+          # проходит по всем заданиям: готовые задачи пропускаются без запросов к API.
           if [ -n "$INPUT_JOB" ]; then
             files="$INPUT_JOB"
           else
-            files=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- 'jobs/*.bin' | tr '\n' ' ')
+            files=$(git log --reverse --diff-filter=A --name-only --format= -- 'jobs/*.bin' | awk 'NF && !seen[$0]++' | while read -r f; do [ -f "$f" ] && echo "$f"; done | tr '\n' ' ')
           fi
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - name: Collect
