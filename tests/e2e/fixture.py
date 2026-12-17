@@ -53,7 +53,7 @@ def make_report(seed: int = 7) -> dict:
     return {
         "meta": {
             "generated": "17 декабря 2026", "region": "Москва", "period_start": "2024-12",
-            "counts": {"phrases": 675675, "seeds": 2631, "serp": 60},
+            "counts": {"phrases": 675675, "seeds": 2631, "serp": 60, "service_keys": 228127},
             "thresholds": {"minDemand": 300, "maxCompetition": 45},
             "method": [{"h": "Тестовая методика", "p": ["Абзац методики."], "list": ["Пункт"]}],
         },

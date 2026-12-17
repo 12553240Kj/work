@@ -100,6 +100,7 @@ def test_unlock_shows_diamonds_and_kpis(page, site_url, report):
     page.wait_for_selector("#app:not([hidden])", timeout=20000)
     assert page.locator("#list .card").count() == count_cls(report, "diamond")
     assert page.locator(".kpi").count() == 5
+    assert "228 тыс." in page.inner_text("#kpis")
     tab_text = page.inner_text('.tab[data-tab="diamond"]')
     assert str(count_cls(report, "diamond")) in tab_text
     assert page.is_visible("#quick")

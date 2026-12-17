@@ -133,7 +133,9 @@ function renderStatic() {
   $('#generated').textContent = meta.generated;
   const kpis = [
     ['Фраз Wordstat разобрано', compact(meta.counts.phrases)],
-    ['Направлений в мозговом штурме', num(meta.counts.seeds)],
+    meta.counts.service_keys
+      ? ['Вариантов услуг в хвостах запросов', compact(meta.counts.service_keys)]
+      : ['Направлений в мозговом штурме', num(meta.counts.seeds)],
     ['Ниш проверено на конкуренцию', num(meta.counts.serp)],
     ['Бриллиантов', num(counts.diamond)],
     ['Тихий чек', num(counts.check)],
