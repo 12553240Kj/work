@@ -150,3 +150,15 @@ def test_raw_html_page_is_success_when_complete():
 def test_raw_html_page_incomplete_is_retryable():
     code, message = xr.extract_error(b"<!DOCTYPE html><html><body>cut")
     assert code == 500 and code in xr.RETRYABLE_CODES
+
+
+def test_no_free_channels_111_is_retried():
+    """Код 111 («Нет свободных каналов для сбора данных») временный: в serp1 так упали 132 запроса."""
+    body = ('<?xml version="1.0"?><yandexsearch><response><error code="111">'
+            "Нет свободных каналов для сбора данных. Попробуйте позже.</error></response></yandexsearch>").encode()
+    ok = b'<?xml version="1.0"?><yandexsearch><response><results></results></response></yandexsearch>'
+    replies = iter([(200, body), (200, ok)])
+    sleeps = []
+    client = xr.Client("u", "k", fetch=lambda url: next(replies), sleep=sleeps.append)
+    assert client.fetch(xr.Task("serp", "ремонт часов")) == ok
+    assert len(sleeps) == 1
