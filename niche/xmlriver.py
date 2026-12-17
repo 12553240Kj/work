@@ -96,6 +96,9 @@ def extract_error(body: bytes) -> tuple[int | None, str] | None:
                 message = err.get("message") or err.get("text") or json.dumps(err, ensure_ascii=False)
             return _to_int(code) or _first_int(str(message)), str(message)
         return None
+    if text[:15].lower().startswith((b"<!doctype html", b"<html")):
+        # raw=page: полная HTML-страница Яндекса; неполная страница бесплатна и требует перезапроса.
+        return None if b"</html>" in body[-4096:].lower() else (500, "incomplete html page")
     if text.startswith(b"<"):
         try:
             root = ET.fromstring(body)

@@ -140,3 +140,13 @@ def test_balance_parsing():
 def test_client_requires_credentials():
     with pytest.raises(ValueError):
         xr.Client("", "k")
+
+
+def test_raw_html_page_is_success_when_complete():
+    assert xr.extract_error(b"<!DOCTYPE html><html><body>ok</body></html>") is None
+    assert xr.extract_error(b"<html lang=ru><body>ok</body></HTML>\n") is None
+
+
+def test_raw_html_page_incomplete_is_retryable():
+    code, message = xr.extract_error(b"<!DOCTYPE html><html><body>cut")
+    assert code == 500 and code in xr.RETRYABLE_CODES
