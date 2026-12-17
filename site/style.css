@@ -175,6 +175,15 @@ h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
 
 .hero { padding: 16px 16px 4px; max-width: 1200px; margin: 0 auto; }
 .hero-sub { margin: 0 0 12px; color: var(--ink-2); font-size: 14px; }
+.notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2, var(--surface));
+  font-size: 14px;
+  color: var(--ink);
+}
 .kpis {
   display: flex;
   gap: 8px;

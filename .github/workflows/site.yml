@@ -1,0 +1,47 @@
+# Собирает сайт с отчётом и публикует его на GitHub Pages.
+# Данные на сайте зашифрованы паролем SITE_PASSWORD; без него страница показывает только форму входа.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'site-data/**', 'niche/build_site.py', 'niche/site_crypto.py', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r requirements.txt
+      - name: Build encrypted site
+        env:
+          XMLRIVER_KEY: ${{ secrets.XMLRIVER_KEY }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: python -m niche.build_site --sealed site-data/report.bin --static site --out _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

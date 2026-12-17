@@ -131,6 +131,9 @@ function renderStatic() {
   const { meta, niches } = state.report;
   const counts = countByClass(niches);
   $('#generated').textContent = meta.generated;
+  const notice = $('#notice');
+  notice.hidden = !meta.notice;
+  notice.textContent = meta.notice ?? '';
   const kpis = [
     ['Фраз Wordstat разобрано', compact(meta.counts.phrases)],
     meta.counts.service_keys

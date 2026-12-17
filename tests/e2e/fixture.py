@@ -57,6 +57,7 @@ def make_report(seed: int = 7) -> dict:
             "counts": {"phrases": 675675, "seeds": 2631, "serp": 60, "service_keys": 228127},
             "thresholds": {"minDemand": 300, "maxCompetition": 45},
             "method": [{"h": "Тестовая методика", "p": ["Абзац методики."], "list": ["Пункт"]}],
+            "notice": "Промежуточная версия <b>отчёта</b>",
         },
         "spheres": SPHERES,
         "quick": ["t000", "t002", "t004"],
