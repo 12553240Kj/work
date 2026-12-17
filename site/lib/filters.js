@@ -54,7 +54,7 @@ export function applyFilters(niches, f, sphereLabels = {}) {
     if (n.competition.index > f.maxCompetition) return false;
     if (f.minTicket > 0 && (n.ticket?.typ ?? 0) < f.minTicket) return false;
     if (f.noLicense && n.plan?.license_required) return false;
-    if (f.withPlan && !n.plan) return false;
+    if (f.withPlan && !n.plan?.expert) return false;
     if (f.query) {
       n._search ??= searchText(n, sphereLabels[n.sphere]);
       if (!matchesQuery(n._search, f.query)) return false;

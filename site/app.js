@@ -401,6 +401,7 @@ function detail(n) {
 
 function planSection(p) {
   return section('Как запустить',
+    p.model ? h('p', { class: 'muted plan-model' }, `Модель: ${p.model}${p.expert ? '' : ' (типовой план для сферы)'}`) : null,
     h('div', { class: 'plan-grid' },
       p.hire ? planItem('Кого нанять', p.hire) : null,
       p.license ? planItem('Лицензии и допуски', p.license) : null,

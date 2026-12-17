@@ -45,6 +45,7 @@ def make_report(seed: int = 7) -> dict:
                 "hire": "Мастер с опытом", "license": "Не нужна", "license_required": i == 0,
                 "start_cost": [10000, 50000], "revenue_month": [150000, 300000], "first_money_days": 3 + i,
                 "channels": ["Яндекс Услуги", "Авито"], "steps": ["Шаг один", "Шаг два"], "risks": "Сезонность.",
+                "model": "Срочный выезд", "expert": True,
             }
         niches.append(niche)
     # Ниша с опасной строкой проверяет, что интерфейс вставляет данные как текст.

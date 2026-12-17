@@ -39,12 +39,13 @@ test('numeric filters are inclusive bounds', () => {
 
 test('sphere, license and plan filters', () => {
   const list = [
-    niche('a', { sphere: 's1', plan: { license_required: true } }),
-    niche('b', { sphere: 's2', plan: { license_required: false } }),
-    niche('c', { sphere: 's2' }),
+    niche('a', { sphere: 's1', plan: { license_required: true, expert: true } }),
+    niche('b', { sphere: 's2', plan: { license_required: false, expert: true } }),
+    niche('c', { sphere: 's2', plan: { expert: false } }),
   ];
   assert.deepEqual(applyFilters(list, { ...base, spheres: ['s2'] }).map((n) => n.id).sort(), ['b', 'c']);
   assert.deepEqual(applyFilters(list, { ...base, noLicense: true }).map((n) => n.id).sort(), ['b', 'c']);
+  // «только с планом» — только с экспертной разметкой, типовой план по сфере не считается
   assert.deepEqual(applyFilters(list, { ...base, withPlan: true }).map((n) => n.id).sort(), ['a', 'b']);
 });
 
