@@ -91,21 +91,35 @@ def test_dynamics_requires_enough_months():
 
 # --- конкуренция ---
 
-def test_summarize_takes_max_ads_and_averages_the_rest():
+def test_summarize_takes_most_competitive_view():
     s = rp.summarize_competition([
-        (comp(ads=0, providers=4, supply=100, prices=[1000], relevant=6, main_pages=1), [], ["a.ru"]),
-        (comp(ads=3, providers=6, supply=None, prices=[2000], relevant=8, main_pages=3, shops=1),
+        (comp(ads=0, providers=4, supply=100, prices=[1000], relevant=6, main_pages=1, info=3, articles=4), [], ["a.ru"]),
+        (comp(ads=3, providers=6, supply=None, prices=[2000], relevant=8, main_pages=3, shops=1, info=1, articles=0),
          ["ad.ru", "ad2.ru"], ["a.ru", "b.ru"]),
     ])
     assert s.ads == 3
-    assert s.providers == 5 and s.relevant == 7 and s.main_pages == 2
+    assert s.providers == 6 and s.relevant == 8 and s.main_pages == 3
+    assert s.info == 1 and s.articles == 0 and s.shops == 0  # справочные и товарные признаки — по минимуму
     assert s.supply == 100
     assert s.samples == 2
     assert s.ad_domains == ["ad.ru", "ad2.ru"]
     assert s.top_domains == ["a.ru", "b.ru"]
     assert s.prices == [1000, 2000]
-    assert s.shops == 1
-    assert s.index == rp.competition_index(3, 7, 2, 100, 5)
+
+
+def test_extra_sample_never_lowers_index():
+    base = comp(ads=1, providers=5, relevant=6, main_pages=1, supply=300)
+    quiet = comp(ads=0, providers=1, relevant=0, main_pages=0, supply=None)
+    one = rp.summarize_competition([(base, [], [])])
+    two = rp.summarize_competition([(base, [], []), (quiet, [], [])])
+    assert two.index == one.index
+
+
+def test_informational_base_query_rescued_by_commercial_sample():
+    info = comp(ads=0, providers=1, aggregators=0, info=3, articles=6)
+    commercial = comp(ads=2, providers=6, aggregators=2, info=0, articles=0, relevant=7)
+    assert not rp.is_service_serp(rp.summarize_competition([(info, [], [])]))
+    assert rp.is_service_serp(rp.summarize_competition([(info, [], []), (commercial, [], [])]))
 
 
 def test_summarize_requires_samples():

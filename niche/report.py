@@ -147,17 +147,22 @@ class CompetitionSummary:
 def summarize_competition(samples: list[tuple[Competition, list[str], list[str]]]) -> CompetitionSummary:
     """samples: (Competition, домены рекламы, домены сайтов исполнителей в топе) по каждому замеру выдачи.
 
-    Реклама показывается не при каждом запросе, поэтому по рекламе берём максимум по замерам:
-    её отсутствие в одном замере — слабое свидетельство, наличие — сильное. Остальное усредняем.
+    Нишу оцениваем по самому «коммерческому» из замеров. Эксперимент на 100 нишах показал, что один
+    замер ловит рекламу лишь в 50–70% случаев, а запрос без «цена» часто даёт справочную выдачу.
+    Поэтому признаки конкуренции (реклама, страницы под услугу, профильные сайты, исполнители,
+    агрегаторы) берём по максимуму, а признаки справочной или товарной выдачи — по минимуму.
+    Новые замеры могут только поднять индекс: «бриллиант» не появляется из-за лишнего замера.
     """
     if not samples:
         raise ValueError("no SERP samples")
     comps = [s[0] for s in samples]
 
-    def avg(attr: str) -> int:
-        return round(statistics.mean(getattr(c, attr) for c in comps))
+    def most(attr: str) -> int:
+        return max(getattr(c, attr) for c in comps)
 
-    ads = max(c.ads for c in comps)
+    def least(attr: str) -> int:
+        return min(getattr(c, attr) for c in comps)
+
     supplies = [c.supply for c in comps if c.supply is not None]
     supply = max(supplies) if supplies else None
     ad_domains: list[str] = []
@@ -165,12 +170,12 @@ def summarize_competition(samples: list[tuple[Competition, list[str], list[str]]
     for _, ad_d, top_d in samples:
         ad_domains += [d for d in ad_d if d not in ad_domains]
         top_domains += [d for d in top_d if d not in top_domains]
-    relevant, main_pages, providers = avg("relevant"), avg("main_pages"), avg("providers")
+    ads, relevant, main_pages, providers = most("ads"), most("relevant"), most("main_pages"), most("providers")
     return CompetitionSummary(
         index=competition_index(ads, relevant, main_pages, supply, providers), ads=ads, providers=providers,
-        aggregators=avg("aggregators"), info=avg("info"), shops=max(c.shops for c in comps), supply=supply,
+        aggregators=most("aggregators"), info=least("info"), shops=least("shops"), supply=supply,
         samples=len(samples), relevant=relevant, main_pages=main_pages, ad_domains=ad_domains[:6],
-        top_domains=top_domains[:6], prices=[p for c in comps for p in c.prices], articles=avg("articles"))
+        top_domains=top_domains[:6], prices=[p for c in comps for p in c.prices], articles=least("articles"))
 
 
 # --- Чек -----------------------------------------------------------------------------------------

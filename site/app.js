@@ -406,7 +406,7 @@ function detail(n) {
     n.tails?.length ? tailsList(n.tails) : null));
 
   out.push(section('Конкуренция в выдаче Яндекса (Москва)',
-    c.samples > 1 ? h('p', { class: 'muted' }, `Замеров выдачи: ${c.samples}. Реклама — максимум по замерам, остальное — среднее.`) : null,
+    c.samples > 1 ? h('p', { class: 'muted' }, `Замеров выдачи: ${c.samples}. Показан самый конкурентный из них: реклама и конкуренты — по максимуму.`) : null,
     h('div', { class: 'comp-grid' },
       stat(`${c.ads}`, 'реклам в спецразмещении'),
       stat(`${c.relevant ?? '—'}`, 'страниц под эту услугу в топ-10'),
