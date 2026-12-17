@@ -179,8 +179,12 @@ def test_classify_rules():
     assert rp.classify(1000, with_index(30), 3000) == "diamond"
     assert rp.classify(1000, with_index(rp.DIAMOND_MAX_COMPETITION), rp.DIAMOND_MIN_TICKET) == "diamond"
     assert rp.classify(1000, with_index(30), 1000) == "watch"          # дешёвый чек
-    assert rp.classify(100, with_index(45), 50000) == "check"          # мало спроса, дорогой заказ
-    assert rp.classify(100, with_index(45), 5000) == "watch"
+    assert rp.classify(1000, with_index(30), 2500) == "watch"          # ниже 3 000 ₽ — мало маржи
+    assert rp.classify(100, with_index(38), 50000) == "check"          # мало спроса, дорогой заказ
+    assert rp.classify(100, with_index(38), 5000) == "watch"
+    assert rp.classify(1000, with_index(rp.DIAMOND_MAX_COMPETITION + 1), 5000) == "watch"
+    assert rp.classify(100, with_index(rp.CHECK_MAX_COMPETITION + 1), 50000) == "watch"
+    assert rp.classify(100, with_index(rp.WATCH_MAX_COMPETITION + 1), 50000) == "crowded"
     assert rp.classify(5000, with_index(80), 5000) == "crowded"
     assert rp.classify(10, with_index(10), 50000) == "other"           # данных мало
     assert rp.classify(5000, with_index(10), 5000, service=False) == "other"
@@ -204,3 +208,11 @@ def test_slug_is_ascii_and_stable():
     assert rp.slug("Ремонт кофемашин") == "remont-kofemasin"
     assert rp.slug("Химчистка ёлок!") == "himcistka-elok"
     assert rp.slug("???") == "n"
+
+
+def test_thresholds_are_ordered():
+    """Классы вложены: бриллиант строже «тихого чека», тот строже «на заметку»."""
+    assert rp.DIAMOND_MAX_COMPETITION <= rp.CHECK_MAX_COMPETITION <= rp.WATCH_MAX_COMPETITION
+    assert rp.CHECK_MIN_BUYER <= rp.DIAMOND_MIN_BUYER
+    assert rp.DIAMOND_MIN_TICKET <= rp.CHECK_MIN_TICKET
+    assert rp.MIN_BUYER <= rp.CHECK_MIN_BUYER
